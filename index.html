@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>CodeCraft</title>
+    <link rel="stylesheet" href="/src/style.css" />
+  </head>
+  <body>
+    <div id="app">
+      <div id="crosshair"></div>
+
+      <div id="hotbar"></div>
+
+      <div id="hud">
+        <span id="fps">-- fps</span>
+      </div>
+
+      <div id="overlay">
+        <div id="overlay-content">
+          <h1>CodeCraft</h1>
+          <p class="cta">Click to play</p>
+          <ul>
+            <li><b>Mouse</b> — look around</li>
+            <li><b>W A S D</b> — move · <b>Space</b> — jump · <b>Shift</b> — sprint</li>
+            <li><b>Left click</b> — break block (pink blocks are protected)</li>
+            <li><b>Right click</b> — place block, or program/run a pink block</li>
+            <li><b>1–6</b> — select block type</li>
+            <li><b>Esc</b> — release mouse</li>
+          </ul>
+        </div>
+      </div>
+
+      <div id="scratch-modal" class="hidden"></div>
+    </div>
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>

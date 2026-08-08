@@ -6,6 +6,7 @@ import { PlayerController } from './PlayerController.js';
 import { setupHotbar, setupOverlay } from './ui.js';
 import { openScriptEditor, isScriptEditorOpen } from './scratchEditor.js';
 import { createEntryBillboard } from './billboard.js';
+import { createSphere, createPyramid, createDetailedTree } from './decorations.js';
 import { BILLBOARDS } from './village.js';
 
 const app = document.getElementById('app');
@@ -57,6 +58,20 @@ for (const { x, z } of BILLBOARDS) {
   billboard.position.set(x, groundY, z);
   scene.add(billboard);
 }
+
+// Higher-poly decoration meshes (sphere/pyramid/tree) next to the park
+// entrance, showing the renderer isn't limited to voxel cube primitives.
+const sphere = createSphere();
+sphere.position.set(6, groundY, -66);
+scene.add(sphere);
+
+const pyramid = createPyramid();
+pyramid.position.set(-6, groundY, -66);
+scene.add(pyramid);
+
+const detailedTree = createDetailedTree();
+detailedTree.position.set(10, groundY, -68);
+scene.add(detailedTree);
 
 const player = new PlayerController({
   camera,

@@ -17,8 +17,8 @@ function forwardDelta(steps, dt, rotationY) {
 
 // Advances one entity's script by dt seconds, but only while entity.running
 // is true - scripts sit idle until explicitly started (see runScript below).
-// Mutates entity.position, entity.rotationY, entity.color, entity.execStack,
-// entity.waitRemaining, entity.running.
+// Mutates entity.position, entity.rotationY, entity.color, entity.blockType,
+// entity.execStack, entity.waitRemaining, entity.running.
 //
 // Semantics mirror Scratch: every instruction that isn't `wait` runs
 // instantly and the interpreter keeps going within the same frame, so a
@@ -29,9 +29,9 @@ function forwardDelta(steps, dt, rotationY) {
 // entity.running = false) once it runs off the end, rather than looping.
 //
 // `onDuplicate`, if given, is called synchronously whenever a `duplicate`
-// node executes - the interpreter has no way to create entities itself
-// (it only knows about the one entity it's ticking), so entities.js supplies
-// this hook and does the actual cloning/capping there.
+// node executes - the interpreter has no way to touch the world or other
+// entities itself (it only knows about the one entity it's ticking), so
+// entities.js supplies this hook and does the actual block placement there.
 export function tickEntity(entity, dt, { onDuplicate } = {}) {
   if (!entity.running) return;
   if (!entity.script || entity.script.length === 0) {
@@ -109,6 +109,9 @@ export function tickEntity(entity, dt, { onDuplicate } = {}) {
         break;
       case 'random_color':
         entity.color = COLOR_SWATCHES[Math.floor(Math.random() * COLOR_SWATCHES.length)];
+        break;
+      case 'set_block_type':
+        entity.blockType = node.blockType;
         break;
       case 'duplicate':
         onDuplicate?.();

@@ -83,7 +83,10 @@ export class PlayerController {
 
     this.domElement.addEventListener('contextmenu', (e) => e.preventDefault());
     this.domElement.addEventListener('mousedown', (e) => {
-      if (!this.controls.isLocked) return;
+      if (!this.controls.isLocked) {
+        this.lock();
+        return;
+      }
       if (e.button === 0) this._removeTargetBlock();
       else if (e.button === 2) this._placeTargetBlock();
     });
@@ -199,7 +202,9 @@ export class PlayerController {
   }
 
   update(dt) {
-    if (!this.controls.isLocked) return;
+    // Movement/physics run even before the pointer is locked, so the player
+    // can start walking immediately on spawn; only mouse-look and block
+    // interaction require the lock (see _bindEvents).
     dt = Math.min(dt, 0.05);
 
     const { ix, iz } = this._movementInput();

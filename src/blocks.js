@@ -36,6 +36,10 @@ export const PLACEABLE_BLOCKS = [
   { id: BLOCK.PROGRAMMABLE, name: 'Program', color: PROGRAMMABLE_DEFAULT_COLOR },
 ];
 
+// Regular (non-programmable) block types a programmable entity can be set to
+// leave behind when it duplicates - see scriptBlocks.js's `set_block_type`.
+export const ENTITY_BLOCK_TYPES = PLACEABLE_BLOCKS.filter((b) => b.id !== BLOCK.PROGRAMMABLE);
+
 export function isSolid(id) {
   return id !== BLOCK.AIR;
 }

@@ -2,6 +2,8 @@
 // the runtime interpreter (scriptInterpreter.js), so both agree on what a
 // block "is" without duplicating the list.
 
+import { BLOCK } from './blocks.js';
+
 export const CATEGORY_COLORS = {
   motion: '#4C97FF',
   control: '#FFAB19',
@@ -87,6 +89,14 @@ export const BLOCK_DEFS = [
     category: 'looks',
     label: 'Random color',
     params: [],
+  },
+  {
+    type: 'set_block_type',
+    category: 'looks',
+    label: 'Set block type',
+    // What this entity leaves behind (a regular, non-programmable block)
+    // when it duplicates - see ENTITY_BLOCK_TYPES in blocks.js.
+    params: [{ key: 'blockType', type: 'blockType', default: BLOCK.GRASS }],
   },
 ];
 

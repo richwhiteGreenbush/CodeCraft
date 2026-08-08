@@ -1,17 +1,15 @@
 import * as THREE from 'three';
 import { tickEntity, runScript } from './scriptInterpreter.js';
-import { PROGRAMMABLE_DEFAULT_COLOR } from './blocks.js';
+import { BLOCK, PROGRAMMABLE_DEFAULT_COLOR } from './blocks.js';
 
 const HALF = 0.5;
 const RUN_ICON_OFFSET_Y = 1.3;
 const RUN_ICON_RADIUS = 0.24;
 const RUN_ICON_SCALE = 0.34;
 const RUN_ICON_HOVER_SCALE = 0.44;
-// Hard ceiling on live entities. A `forever { duplicate }` script copies
-// itself onto its own clone, so without a cap the population doubles every
-// frame (1 -> 2 -> 4 -> 8 -> ...) and would lock up the tab in well under a
-// second. Once this is hit, `duplicate` silently becomes a no-op.
-const MAX_ENTITIES = 48;
+// Cardinal offsets tried (in order) when `duplicate` looks for a free cell
+// beside the entity to drop its block into.
+const DUPLICATE_OFFSETS = [[1, 0], [-1, 0], [0, 1], [0, -1]];
 
 function makeArrowTexture() {
   const size = 128;
@@ -115,6 +113,9 @@ export class ProgrammableEntity {
     this.homePosition = this.position.clone();
     this.rotationY = 0;
     this.color = PROGRAMMABLE_DEFAULT_COLOR;
+    // What `duplicate` leaves behind: a regular, non-programmable block of
+    // this type (see the `set_block_type` script node).
+    this.blockType = BLOCK.GRASS;
     this.script = [];
     this.execStack = null;
     this.waitRemaining = 0;
@@ -226,8 +227,9 @@ function raySphereDistance(origin, dir, center, radius) {
 }
 
 export class EntityManager {
-  constructor(scene) {
+  constructor(scene, world) {
     this.scene = scene;
+    this.world = world;
     this.entities = new Map();
     this.nextId = 1;
   }
@@ -244,31 +246,30 @@ export class EntityManager {
     return entity;
   }
 
-  // Creates an idle copy of `source` scattered just beside it: own id, own
-  // home position (where the copy itself appears), own copy of the script.
-  //
-  // The copy starts idle (running = false), NOT running - its script was
-  // copied verbatim, which means it also contains the `duplicate` node that
-  // created it. Auto-starting it would immediately execute that node again,
-  // spawning a third entity that does the same to a fourth, and so on: one
-  // "Duplicate this block" in a script would cascade into a whole chain of
-  // generations instead of the single copy the user asked for. Leaving new
-  // copies idle (just like a freshly-placed block) makes "duplicate" mean
-  // exactly "make one copy" - running it again is a separate, explicit
-  // action via that copy's own run icon.
-  cloneEntity(source) {
-    const angle = Math.random() * Math.PI * 2;
-    const distance = 1.1 + Math.random() * 0.3;
-    const position = {
-      x: source.position.x + Math.cos(angle) * distance,
-      y: source.position.y,
-      z: source.position.z + Math.sin(angle) * distance,
-    };
-    const clone = this._spawnAt(position);
-    clone.rotationY = source.rotationY;
-    clone.color = source.color;
-    clone.script = structuredClone(source.script);
-    return clone;
+  // `duplicate` leaves behind a plain world block of `source.blockType` in
+  // the nearest free cell beside it - a regular block with no script and no
+  // run icon, not another programmable entity. This keeps the code (and the
+  // "duplicate" node itself) on the one entity that ran it, rather than
+  // cascading into copies that each duplicate again on their own run.
+  placeDuplicateBlock(source) {
+    const cell = this._findDuplicateCell(source);
+    if (!cell) return;
+    this.world.setBlock(cell.x, cell.y, cell.z, source.blockType);
+  }
+
+  _findDuplicateCell(source) {
+    const bx = Math.floor(source.position.x);
+    const by = Math.floor(source.position.y);
+    const bz = Math.floor(source.position.z);
+    for (const [dx, dz] of DUPLICATE_OFFSETS) {
+      const x = bx + dx;
+      const z = bz + dz;
+      if (!this.world.isInsideLoadedWorld(x, z)) continue;
+      if (this.world.getBlock(x, by, z) !== BLOCK.AIR) continue;
+      if (this.isCellOccupied(x, by, z)) continue;
+      return { x, y: by, z };
+    }
+    return null;
   }
 
   remove(entity) {
@@ -287,20 +288,12 @@ export class EntityManager {
   }
 
   update(dt) {
-    // `duplicate` requests are queued here rather than acted on immediately,
-    // so we never insert into `this.entities` while iterating it below.
-    const pendingClones = [];
     for (const entity of this.entities.values()) {
       tickEntity(entity, dt, {
-        onDuplicate: () => {
-          if (this.entities.size + pendingClones.length >= MAX_ENTITIES) return;
-          pendingClones.push(entity);
-        },
+        onDuplicate: () => this.placeDuplicateBlock(entity),
       });
       entity.syncMesh();
     }
-
-    for (const source of pendingClones) this.cloneEntity(source);
   }
 
   // AABB vs a player-shaped box [x-radius,x+radius] x [feetY,feetY+height] x [z-radius,z+radius].

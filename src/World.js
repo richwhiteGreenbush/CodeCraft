@@ -1,21 +1,9 @@
 import * as THREE from 'three';
-import { createNoise2D } from 'simplex-noise';
 import { Chunk } from './Chunk.js';
 import { buildChunkGeometry } from './meshBuilder.js';
 import { BLOCK } from './blocks.js';
-import { CHUNK_SIZE, WORLD_HEIGHT, WORLD_CHUNKS } from './config.js';
-
-// Deterministic PRNG so terrain is reproducible between runs.
-function mulberry32(seed) {
-  let a = seed;
-  return function () {
-    a |= 0;
-    a = (a + 0x6d2b79f5) | 0;
-    let t = Math.imul(a ^ (a >>> 15), 1 | a);
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
+import { CHUNK_SIZE, WORLD_HEIGHT, WORLD_CHUNKS, FLAT_HEIGHT } from './config.js';
+import { buildVillage, SPAWN } from './village.js';
 
 export class World {
   constructor(scene, materials) {
@@ -23,7 +11,6 @@ export class World {
     this.opaqueMaterials = materials.opaqueMaterials;
     this.glassMaterial = materials.glassMaterial;
     this.chunks = new Map();
-    this.noise2D = createNoise2D(mulberry32(1337));
   }
 
   key(cx, cz) {
@@ -73,11 +60,20 @@ export class World {
     if (chunk) this.remeshChunk(chunk);
   }
 
-  heightAt(x, z) {
-    const rolling = this.noise2D(x * 0.015, z * 0.015);
-    const detail = this.noise2D(x * 0.06, z * 0.06);
-    const h = 16 + rolling * 10 + detail * 3;
-    return Math.max(4, Math.min(WORLD_HEIGHT - 4, Math.round(h)));
+  // World is flat, so every column shares the same ground height.
+  heightAt() {
+    return FLAT_HEIGHT;
+  }
+
+  // Writes chunk data directly without triggering a remesh - used during
+  // world generation (village placement) where hundreds of blocks are set
+  // before a single remesh pass over all chunks.
+  setBlockNoMesh(x, y, z, id) {
+    if (y < 0 || y >= WORLD_HEIGHT) return;
+    const { cx, cz, lx, lz } = this.worldToChunk(x, z);
+    const chunk = this.getChunk(cx, cz);
+    if (!chunk) return;
+    chunk.set(lx, y, lz, id);
   }
 
   fillChunkTerrain(chunk) {
@@ -106,13 +102,13 @@ export class World {
         this.chunks.set(this.key(cx, cz), chunk);
       }
     }
+    buildVillage(this);
     for (const chunk of this.chunks.values()) this.remeshChunk(chunk);
   }
 
   // Feet position (not eye height - the player controller adds that).
   spawnPoint() {
-    const h = this.heightAt(0, 0);
-    return new THREE.Vector3(0.5, h, 0.5);
+    return new THREE.Vector3(SPAWN.x, this.heightAt(), SPAWN.z);
   }
 
   remeshChunk(chunk) {

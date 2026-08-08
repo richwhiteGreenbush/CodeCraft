@@ -157,22 +157,9 @@ canvas.game-canvas {
   border-radius: 14px;
   max-width: 420px;
 }
-#overlay-content h1 {
-  margin: 0 0 6px;
-  font-size: 26px;
-}
 #overlay-content .cta {
-  margin: 0 0 18px;
-  font-size: 15px;
-  opacity: 0.85;
-}
-#overlay-content ul {
-  list-style: none;
   margin: 0;
-  padding: 0;
-  text-align: left;
-  font-size: 13px;
-  line-height: 1.9;
+  font-size: 16px;
   opacity: 0.9;
 }
 

@@ -1,5 +1,6 @@
 import { BLOCK_DEFS, CATEGORY_COLORS, COLOR_SWATCHES, blockDef, createNode } from './scriptBlocks.js';
 import { resetExecution } from './scriptInterpreter.js';
+import { ENTITY_BLOCK_TYPES } from './blocks.js';
 
 let modalEl, paletteEl, workspaceEl, colorPreviewEl;
 let initialized = false;
@@ -171,6 +172,24 @@ function makeBlockEl(node, parentArr) {
         sw.addEventListener('click', (e) => {
           e.stopPropagation();
           node[p.key] = c;
+          renderWorkspace();
+        });
+        swatches.appendChild(sw);
+      }
+      row.appendChild(swatches);
+    } else if (p.type === 'blockType') {
+      const swatches = document.createElement('span');
+      swatches.className = 'block-swatches';
+      for (const bt of ENTITY_BLOCK_TYPES) {
+        const sw = document.createElement('button');
+        sw.type = 'button';
+        sw.className = 'block-swatch' + (node[p.key] === bt.id ? ' selected' : '');
+        sw.style.background = bt.color;
+        sw.title = bt.name;
+        sw.addEventListener('pointerdown', (e) => e.stopPropagation());
+        sw.addEventListener('click', (e) => {
+          e.stopPropagation();
+          node[p.key] = bt.id;
           renderWorkspace();
         });
         swatches.appendChild(sw);

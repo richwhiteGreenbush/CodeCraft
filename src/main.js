@@ -5,6 +5,8 @@ import { EntityManager } from './entities.js';
 import { PlayerController } from './PlayerController.js';
 import { setupHotbar, setupOverlay } from './ui.js';
 import { openScriptEditor, isScriptEditorOpen } from './scratchEditor.js';
+import { createEntryBillboard } from './billboard.js';
+import { BILLBOARDS } from './village.js';
 
 const app = document.getElementById('app');
 
@@ -47,7 +49,14 @@ scene.add(sun.target);
 const materials = createBlockMaterials();
 const world = new World(scene, materials);
 world.generate();
-const entityManager = new EntityManager(scene);
+const entityManager = new EntityManager(scene, world);
+
+const groundY = world.heightAt();
+for (const { x, z } of BILLBOARDS) {
+  const billboard = createEntryBillboard();
+  billboard.position.set(x, groundY, z);
+  scene.add(billboard);
+}
 
 const player = new PlayerController({
   camera,

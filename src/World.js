@@ -11,6 +11,15 @@ export class World {
     this.opaqueMaterials = materials.opaqueMaterials;
     this.glassMaterial = materials.glassMaterial;
     this.chunks = new Map();
+    // Y bounds of all opaque (non-air, non-glass) blocks placed anywhere in
+    // the world. meshBuilder uses this to know how tall a slice of each
+    // chunk's density field it needs to run the smooth surface extraction
+    // over, instead of scanning the full WORLD_HEIGHT every remesh. Grows
+    // monotonically - removing the topmost/bottommost block doesn't shrink
+    // it back, which only costs a little extra meshing range, never misses
+    // geometry.
+    this.minSolidY = Infinity;
+    this.maxSolidY = -Infinity;
   }
 
   key(cx, cz) {
@@ -46,12 +55,29 @@ export class World {
     const chunk = this.getChunk(cx, cz);
     if (!chunk) return false;
     chunk.set(lx, y, lz, id);
+    if (id !== BLOCK.AIR && id !== BLOCK.GLASS) {
+      if (y < this.minSolidY) this.minSolidY = y;
+      if (y > this.maxSolidY) this.maxSolidY = y;
+    }
     this.remeshChunk(chunk);
-    // Edits on a chunk border can change face visibility for the neighbor too.
-    if (lx === 0) this.remeshChunkAt(cx - 1, cz);
-    if (lx === CHUNK_SIZE - 1) this.remeshChunkAt(cx + 1, cz);
-    if (lz === 0) this.remeshChunkAt(cx, cz - 1);
-    if (lz === CHUNK_SIZE - 1) this.remeshChunkAt(cx, cz + 1);
+    // Edits near a chunk border can change surface geometry in neighboring
+    // chunks too: each chunk's smooth surface samples one cell into its -X/-Z
+    // neighbor to close its own border seam (see meshBuilder's buildOpaque-
+    // Geometry), and that seam-closing cell's own density in turn samples one
+    // cell further still - so a neighbor's mesh can depend on this chunk's
+    // data up to 2 cells deep, not just the immediate edge column/row.
+    const nearLowX = lx <= 1;
+    const nearHighX = lx >= CHUNK_SIZE - 2;
+    const nearLowZ = lz <= 1;
+    const nearHighZ = lz >= CHUNK_SIZE - 2;
+    if (nearLowX) this.remeshChunkAt(cx - 1, cz);
+    if (nearHighX) this.remeshChunkAt(cx + 1, cz);
+    if (nearLowZ) this.remeshChunkAt(cx, cz - 1);
+    if (nearHighZ) this.remeshChunkAt(cx, cz + 1);
+    if (nearLowX && nearLowZ) this.remeshChunkAt(cx - 1, cz - 1);
+    if (nearLowX && nearHighZ) this.remeshChunkAt(cx - 1, cz + 1);
+    if (nearHighX && nearLowZ) this.remeshChunkAt(cx + 1, cz - 1);
+    if (nearHighX && nearHighZ) this.remeshChunkAt(cx + 1, cz + 1);
     return true;
   }
 
@@ -103,7 +129,32 @@ export class World {
       }
     }
     buildVillage(this);
+    this._scanSolidYBounds();
     for (const chunk of this.chunks.values()) this.remeshChunk(chunk);
+  }
+
+  // Village placement uses setBlockNoMesh (see village.js), which doesn't
+  // track minSolidY/maxSolidY, so do one pass over the finished terrain to
+  // seed those bounds before the first remesh.
+  _scanSolidYBounds() {
+    for (const chunk of this.chunks.values()) {
+      const data = chunk.data;
+      for (let y = 0; y < WORLD_HEIGHT; y++) {
+        const layerStart = y * CHUNK_SIZE * CHUNK_SIZE;
+        let hasSolid = false;
+        for (let i = 0; i < CHUNK_SIZE * CHUNK_SIZE; i++) {
+          const id = data[layerStart + i];
+          if (id !== BLOCK.AIR && id !== BLOCK.GLASS) {
+            hasSolid = true;
+            break;
+          }
+        }
+        if (hasSolid) {
+          if (y < this.minSolidY) this.minSolidY = y;
+          if (y > this.maxSolidY) this.maxSolidY = y;
+        }
+      }
+    }
   }
 
   // Feet position (not eye height - the player controller adds that).
